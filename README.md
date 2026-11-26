@@ -15,13 +15,13 @@ gh extension install ohzw/gh-devlink
 ## Usage
 
 ```
-gh devlink add <issue> <pull-request>...      Link pull requests to an issue
-gh devlink remove <issue> <pull-request>...   Unlink them (alias: rm)
-gh devlink list <issue> [--json]              List the pull requests linked to an issue (alias: ls)
+gh devlink add <issue> --pr <number>...      Link pull requests to an issue
+gh devlink remove <issue> --pr <number>...   Unlink them (alias: rm)
+gh devlink list <issue> [--json]             List the pull requests linked to an issue (alias: ls)
 ```
 
 ```console
-$ gh devlink add 49 52 53
+$ gh devlink add 49 --pr 52 --pr 53
 Linked pull request #52 to issue #49 in owner/repo
 Linked pull request #53 to issue #49 in owner/repo
 
@@ -33,11 +33,13 @@ $ gh devlink list 49
 
 | Flag | Applies to | Description |
 |---|---|---|
+| `--pr <number>` | add / remove | A pull request to link or unlink. Repeat the flag or separate numbers with commas (`--pr 52,53`); up to 10 at a time (the GitHub API limit). Required |
 | `-R, --repo [HOST/]OWNER/REPO` | all | Work on another repository. Without it, the current repository (or `GH_REPO`) is used |
 | `--json` | list | Print JSON |
 
-- The issue comes first, then the pull requests. Numbers may be written as `52`, `#52`, or `052`.
-- `add` and `remove` take up to 10 pull requests at a time (the GitHub API limit). Linking one that is already linked, or unlinking one that is not linked, is not an error.
+- The only argument is the issue; pull requests always go in `--pr`. Numbers may be written as `52`, `#52`, or `052`.
+- An issue number given as a pull request, or the reverse, is reported as such (`#52 is a pull request, not an issue`) before anything changes.
+- Linking a pull request that is already linked, or unlinking one that is not linked, is not an error.
 - After the change, the issue's links are read back. If a pull request is not in the requested state, gh devlink says so and exits with status 1.
 - The issue and the pull requests must be in the same repository.
 

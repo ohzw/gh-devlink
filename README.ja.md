@@ -15,13 +15,13 @@ gh extension install ohzw/gh-devlink
 ## 使い方
 
 ```
-gh devlink add <issue> <pull-request>...      Issue に PR を紐づける
-gh devlink remove <issue> <pull-request>...   紐づけを外す（別名: rm）
-gh devlink list <issue> [--json]              Issue に紐づいた PR を一覧する（別名: ls）
+gh devlink add <issue> --pr <number>...      Issue に PR を紐づける
+gh devlink remove <issue> --pr <number>...   紐づけを外す（別名: rm）
+gh devlink list <issue> [--json]             Issue に紐づいた PR を一覧する（別名: ls）
 ```
 
 ```console
-$ gh devlink add 49 52 53
+$ gh devlink add 49 --pr 52 --pr 53
 Linked pull request #52 to issue #49 in owner/repo
 Linked pull request #53 to issue #49 in owner/repo
 
@@ -33,11 +33,13 @@ $ gh devlink list 49
 
 | フラグ | 対象 | 説明 |
 |---|---|---|
+| `--pr <number>` | add / remove | 紐づける・外す PR。フラグを繰り返すか、カンマで区切る（`--pr 52,53`）。一度に 10 本まで（GitHub API の上限）。必須 |
 | `-R, --repo [HOST/]OWNER/REPO` | すべて | 別のリポジトリを扱う。付けない時は今いるリポジトリ（または `GH_REPO`） |
 | `--json` | list | JSON で出力する |
 
-- Issue が先、PR が後。番号は `52`・`#52`・`052` のどれでもよい。
-- `add` と `remove` に一度に渡せる PR は 10 本まで（GitHub API の上限）。紐づいている PR をもう一度紐づけても、紐づいていない PR を外しても、エラーにはならない。
+- 引数は Issue だけ。PR は必ず `--pr` で渡す。番号は `52`・`#52`・`052` のどれでもよい。
+- Issue の番号を PR として、または PR の番号を Issue として渡すと、何も変えずにそう伝えて終わる（`#52 is a pull request, not an issue`）。
+- 紐づいている PR をもう一度紐づけても、紐づいていない PR を外しても、エラーにはならない。
 - 操作の後に Issue の紐づけを読み直す。頼んだ状態になっていない PR があれば、それを示して終了コード 1 で終わる。
 - Issue と PR は同じリポジトリのものに限る。
 

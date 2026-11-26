@@ -93,21 +93,28 @@ func (c *Client) do(ctx context.Context, query string, vars map[string]any, resp
 
 // IDs returns the node IDs of issue and of each pull request in prs, in order.
 func (c *Client) IDs(ctx context.Context, issue int, prs []int) (string, []string, error) {
+	// issueOrPullRequest instead of issue/pullRequest tells a swapped number
+	// (an issue passed as a pull request, or the reverse) from a missing one.
+	const node = `:issueOrPullRequest(number:$%s){__typename ...on Issue{id} ...on PullRequest{id}}`
 	var params, fields strings.Builder
 	vars := map[string]any{"issue": issue}
 	subjects := map[string]string{"issue": fmt.Sprintf("issue #%d", issue)}
+	fmt.Fprintf(&fields, "issue"+node, "issue")
 	for i, n := range prs {
 		alias := fmt.Sprintf("p%d", i)
 		fmt.Fprintf(&params, ",$%s:Int!", alias)
-		fmt.Fprintf(&fields, " %s:pullRequest(number:$%s){id}", alias, alias)
+		fmt.Fprintf(&fields, " %s"+node, alias, alias)
 		vars[alias] = n
 		subjects[alias] = fmt.Sprintf("pull request #%d", n)
 	}
 	query := "query($owner:String!,$name:String!,$issue:Int!" + params.String() +
-		"){repository(owner:$owner,name:$name){issue(number:$issue){id}" + fields.String() + "}}"
+		"){repository(owner:$owner,name:$name){" + fields.String() + "}}"
 
 	var resp struct {
-		Repository map[string]*struct{ ID string }
+		Repository map[string]*struct {
+			Typename string `json:"__typename"`
+			ID       string
+		}
 	}
 	if err := c.do(ctx, query, vars, &resp, subjects); err != nil {
 		return "", nil, err
@@ -115,19 +122,39 @@ func (c *Client) IDs(ctx context.Context, issue int, prs []int) (string, []strin
 	if resp.Repository == nil {
 		return "", nil, fmt.Errorf("repository %s not found", c.Repo())
 	}
-	ids := make([]string, len(prs))
-	for i := range prs {
-		node := resp.Repository[fmt.Sprintf("p%d", i)]
-		if node == nil {
-			return "", nil, fmt.Errorf("%s not found in %s", subjects[fmt.Sprintf("p%d", i)], c.Repo())
+	var errs []error
+	check := func(alias string, n int, want string) string {
+		got := resp.Repository[alias]
+		switch {
+		case got == nil:
+			errs = append(errs, fmt.Errorf("%s not found in %s", subjects[alias], c.Repo()))
+		case got.Typename != want:
+			errs = append(errs, swapped(n, got.Typename))
 		}
-		ids[i] = node.ID
+		if got == nil {
+			return ""
+		}
+		return got.ID
 	}
-	node := resp.Repository["issue"]
-	if node == nil {
-		return "", nil, fmt.Errorf("%s not found in %s", subjects["issue"], c.Repo())
+	issueID := check("issue", issue, "Issue")
+	ids := make([]string, len(prs))
+	for i, n := range prs {
+		ids[i] = check(fmt.Sprintf("p%d", i), n, "PullRequest")
 	}
-	return node.ID, ids, nil
+	if err := errors.Join(errs...); err != nil {
+		return "", nil, err
+	}
+	return issueID, ids, nil
+}
+
+// swapped reports that #n is a got ("Issue" or "PullRequest") where the other
+// kind was expected.
+func swapped(n int, got string) error {
+	const hint = "pass the issue first and pull requests with --pr"
+	if got == "PullRequest" {
+		return fmt.Errorf("#%d is a pull request, not an issue; %s", n, hint)
+	}
+	return fmt.Errorf("#%d is an issue, not a pull request; %s", n, hint)
 }
 
 // Link adds the pull requests to the issue's closing references, or removes
@@ -166,12 +193,12 @@ func (c *Client) LinkedPRs(ctx context.Context, issue int) ([]PR, error) {
 
 func (c *Client) closingRefs(ctx context.Context, issue int, userLinkedOnly bool) ([]PR, error) {
 	const query = `query($owner:String!,$name:String!,$issue:Int!,$userLinkedOnly:Boolean!,$after:String){
-  repository(owner:$owner,name:$name){issue(number:$issue){
+  repository(owner:$owner,name:$name){issue:issueOrPullRequest(number:$issue){__typename ...on Issue{
     closedByPullRequestsReferences(first:100,after:$after,includeClosedPrs:true,userLinkedOnly:$userLinkedOnly){
       pageInfo{hasNextPage endCursor}
       nodes{number title state url repository{nameWithOwner}}
     }
-  }}
+  }}}
 }`
 	subjects := map[string]string{"issue": fmt.Sprintf("issue #%d", issue)}
 	var prs []PR
@@ -180,6 +207,7 @@ func (c *Client) closingRefs(ctx context.Context, issue int, userLinkedOnly bool
 		var resp struct {
 			Repository *struct {
 				Issue *struct {
+					Typename                       string `json:"__typename"`
 					ClosedByPullRequestsReferences struct {
 						PageInfo struct {
 							HasNextPage bool
@@ -205,6 +233,9 @@ func (c *Client) closingRefs(ctx context.Context, issue int, userLinkedOnly bool
 		}
 		if resp.Repository.Issue == nil {
 			return nil, fmt.Errorf("%s not found in %s", subjects["issue"], c.Repo())
+		}
+		if resp.Repository.Issue.Typename != "Issue" {
+			return nil, fmt.Errorf("#%d is a pull request, not an issue", issue)
 		}
 		refs := resp.Repository.Issue.ClosedByPullRequestsReferences
 		for _, n := range refs.Nodes {

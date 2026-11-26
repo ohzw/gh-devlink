@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"io"
 	"reflect"
 	"strings"
 	"testing"
@@ -71,5 +72,15 @@ func TestWithoutKeywordLinked(t *testing.T) {
 	got := withoutKeywordLinked("octo/repo", []int{4, 5, 6}, []string{"PR_4", "PR_5", "PR_6"}, linked)
 	if want := []string{"PR_5", "PR_6"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v", got)
+	}
+}
+
+func TestLinkRejectsPullRequestsWithoutFlag(t *testing.T) {
+	cmd := newRootCmd()
+	cmd.SetArgs([]string{"add", "49", "52", "53"})
+	cmd.SetOut(io.Discard)
+	err := cmd.Execute()
+	if err == nil || !strings.Contains(err.Error(), "'gh devlink add 49 --pr 52,53'") {
+		t.Errorf("err = %v", err)
 	}
 }

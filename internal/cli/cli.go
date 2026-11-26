@@ -24,6 +24,7 @@ import (
 type options struct {
 	repo string
 	json bool
+	prs  []string
 }
 
 // Execute runs the command line and returns the process exit code.
@@ -48,9 +49,10 @@ func newRootCmd() *cobra.Command {
 
 A linked pull request closes the issue when it is merged into the default
 branch, the same as "Closes #N" in its body, but the body is left unchanged.`,
-		Example: `  gh devlink add 49 52
-  gh devlink add 49 52 53
-  gh devlink remove 49 52
+		Example: `  gh devlink add 49 --pr 52
+  gh devlink add 49 --pr 52 --pr 53
+  gh devlink add 49 --pr 52,53
+  gh devlink remove 49 --pr 52
   gh devlink list 49
   gh devlink list 49 -R owner/repo --json`,
 		Args: cobra.ArbitraryArgs,
@@ -73,15 +75,15 @@ branch, the same as "Closes #N" in its body, but the body is left unchanged.`,
 
 func newLinkCmd(o *options, remove bool) *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "add <issue> <pull-request>...",
+		Use:   "add <issue> --pr <number>...",
 		Short: fmt.Sprintf("Link pull requests to an issue (up to %d at a time)", github.MaxPRs),
-		Args:  cobra.MinimumNArgs(2),
+		Args:  linkArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return runLink(cmd, o, args, remove)
+			return runLink(cmd, o, args[0], remove)
 		},
 	}
 	if remove {
-		cmd.Use = "remove <issue> <pull-request>..."
+		cmd.Use = "remove <issue> --pr <number>..."
 		cmd.Aliases = []string{"rm"}
 		cmd.Short = fmt.Sprintf("Unlink pull requests from an issue (up to %d at a time)", github.MaxPRs)
 		cmd.Long = `Unlink pull requests from an issue.
@@ -89,7 +91,23 @@ func newLinkCmd(o *options, remove bool) *cobra.Command {
 A pull request linked by a closing keyword in its body, such as "Closes #N",
 stays linked until the keyword is removed from the body.`
 	}
+	cmd.Flags().StringSliceVar(&o.prs, "pr", nil, "Pull request `number`; repeat the flag or separate numbers with commas")
+	_ = cmd.MarkFlagRequired("pr")
 	return cmd
+}
+
+// linkArgs accepts exactly the issue number. Extra arguments are most likely
+// pull requests given without --pr, so the error shows the intended command.
+func linkArgs(cmd *cobra.Command, args []string) error {
+	switch len(args) {
+	case 0:
+		return fmt.Errorf("missing the issue number; usage: gh devlink %s", cmd.Use)
+	case 1:
+		return nil
+	default:
+		return fmt.Errorf("unexpected argument %q: pass pull requests with --pr, as in 'gh devlink %s %s --pr %s'",
+			args[1], cmd.Name(), args[0], strings.Join(args[1:], ","))
+	}
 }
 
 func newListCmd(o *options) *cobra.Command {
@@ -154,12 +172,12 @@ func newClient(o *options) (*github.Client, error) {
 	return github.NewClient(r)
 }
 
-func runLink(cmd *cobra.Command, o *options, args []string, remove bool) error {
-	issue, err := parseNumber(args[0])
+func runLink(cmd *cobra.Command, o *options, issueArg string, remove bool) error {
+	issue, err := parseNumber(issueArg)
 	if err != nil {
 		return err
 	}
-	prs, err := parsePRs(args[1:])
+	prs, err := parsePRs(o.prs)
 	if err != nil {
 		return err
 	}

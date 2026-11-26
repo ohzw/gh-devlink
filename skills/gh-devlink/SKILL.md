@@ -19,15 +19,15 @@ It uses gh's login and needs the `repo` scope. If a command reports a missing sc
 
 ## Commands
 
-The issue number comes first, then the pull request numbers. Numbers may be written as `52`, `#52`, or `052`.
+The only argument is the issue number; pull request numbers always go in `--pr`. Numbers may be written as `52`, `#52`, or `052`.
 
 ```sh
-gh devlink add 49 52            # link PR #52 to issue #49 in the current repository
-gh devlink add 49 52 53         # several PRs at once (up to 10 per call)
-gh devlink remove 49 52         # unlink (alias: rm)
-gh devlink list 49              # PRs linked to issue #49 (alias: ls)
-gh devlink list 49 --json       # the same as JSON
-gh devlink add 49 52 -R owner/repo   # another repository; GH_REPO also works
+gh devlink add 49 --pr 52              # link PR #52 to issue #49 in the current repository
+gh devlink add 49 --pr 52 --pr 53      # several PRs at once (or --pr 52,53; up to 10 per call)
+gh devlink remove 49 --pr 52           # unlink (alias: rm)
+gh devlink list 49                     # PRs linked to issue #49 (alias: ls)
+gh devlink list 49 --json              # the same as JSON
+gh devlink add 49 --pr 52 -R owner/repo   # another repository; GH_REPO also works
 ```
 
 - The issue and the pull requests must be in the same repository.
@@ -38,7 +38,7 @@ gh devlink add 49 52 -R owner/repo   # another repository; GH_REPO also works
 `add` and `remove` read the issue's links back after the change.
 
 - Exit 0: every pull request is in the requested state. One line per pull request is printed, such as `Linked pull request #52 to issue #49 in owner/repo`.
-- Exit 1: an error on stderr, prefixed with `gh-devlink:`. Either a number does not exist (`issue #49 not found in owner/repo`), an argument is invalid, or a pull request did not end up in the requested state. Pull requests that did succeed are still printed on stdout.
+- Exit 1: an error on stderr, prefixed with `gh-devlink:`. Either a number does not exist (`issue #49 not found in owner/repo`), a number is the other kind (`#52 is a pull request, not an issue`: swap them), an argument is invalid, or a pull request did not end up in the requested state. Nothing is changed when a number is missing or the wrong kind. Pull requests that did succeed are still printed on stdout.
 
 Linking a pull request that is already linked, or unlinking one that is not linked, succeeds and changes nothing, so a command can be retried safely.
 

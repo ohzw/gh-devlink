@@ -54,7 +54,7 @@ type obj = map[string]any
 func TestIDsReportsEveryMissingPullRequest(t *testing.T) {
 	c := newTestClient(t, func(gqlRequest) any {
 		return obj{
-			"data": obj{"repository": obj{"issue": obj{"id": "I_1"}, "p0": obj{"id": "PR_2"}, "p1": nil, "p2": nil}},
+			"data": obj{"repository": obj{"issue": obj{"__typename": "Issue", "id": "I_1"}, "p0": obj{"__typename": "PullRequest", "id": "PR_2"}, "p1": nil, "p2": nil}},
 			"errors": []obj{
 				{"type": "NOT_FOUND", "path": []any{"repository", "p1"}, "message": "Could not resolve"},
 				{"type": "NOT_FOUND", "path": []any{"repository", "p2"}, "message": "Could not resolve"},
@@ -72,12 +72,34 @@ func TestIDsReportsEveryMissingPullRequest(t *testing.T) {
 	}
 }
 
+func TestIDsReportsSwappedNumbers(t *testing.T) {
+	c := newTestClient(t, func(gqlRequest) any {
+		return obj{"data": obj{"repository": obj{
+			"issue": obj{"__typename": "PullRequest", "id": "PR_52"},
+			"p0":    obj{"__typename": "Issue", "id": "I_49"},
+		}}}
+	})
+	_, _, err := c.IDs(context.Background(), 52, []int{49})
+	if err == nil {
+		t.Fatal("want an error")
+	}
+	for _, want := range []string{"#52 is a pull request, not an issue", "#49 is an issue, not a pull request"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error %q does not mention %q", err, want)
+		}
+	}
+}
+
 func TestIDsReturnsIDsInArgumentOrder(t *testing.T) {
 	c := newTestClient(t, func(req gqlRequest) any {
 		if req.Variables["p0"] != float64(7) || req.Variables["p1"] != float64(3) {
 			t.Errorf("variables = %v", req.Variables)
 		}
-		return obj{"data": obj{"repository": obj{"issue": obj{"id": "I_1"}, "p1": obj{"id": "PR_3"}, "p0": obj{"id": "PR_7"}}}}
+		return obj{"data": obj{"repository": obj{
+			"issue": obj{"__typename": "Issue", "id": "I_1"},
+			"p1":    obj{"__typename": "PullRequest", "id": "PR_3"},
+			"p0":    obj{"__typename": "PullRequest", "id": "PR_7"},
+		}}}
 	})
 	issueID, prIDs, err := c.IDs(context.Background(), 1, []int{7, 3})
 	if err != nil {
@@ -93,7 +115,7 @@ func TestLinkedPRsFollowsPagesAndMarksManualLinks(t *testing.T) {
 		return obj{"number": n, "title": "t", "state": "OPEN", "url": fmt.Sprintf("https://github.com/octo/repo/pull/%d", n), "repository": obj{"nameWithOwner": "octo/repo"}}
 	}
 	page := func(next bool, nodes ...obj) any {
-		return obj{"data": obj{"repository": obj{"issue": obj{"closedByPullRequestsReferences": obj{
+		return obj{"data": obj{"repository": obj{"issue": obj{"__typename": "Issue", "closedByPullRequestsReferences": obj{
 			"pageInfo": obj{"hasNextPage": next, "endCursor": "c1"},
 			"nodes":    nodes,
 		}}}}}
