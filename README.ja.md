@@ -68,6 +68,17 @@ $ gh devlink list 49
 
 `state` は `OPEN`・`CLOSED`・`MERGED` のどれか。別のリポジトリの PR がキーワードでこの Issue を閉じる時は、その PR の `repository` が Issue のリポジトリと違う値になる。
 
+## エージェント用スキル
+
+コーディングエージェント（Claude Code・Codex・Cursor [など](https://github.com/vercel-labs/skills#supported-agents)）に gh devlink をいつ・どう使うかを教える[スキル](skills/gh-devlink/SKILL.md)を同梱している。[skills](https://github.com/vercel-labs/skills) で入れる：
+
+```sh
+npx skills add ohzw/gh-devlink        # このプロジェクトに
+npx skills add ohzw/gh-devlink -g     # すべてのプロジェクトに
+```
+
+拡張機能が入っていない時は、スキルの手順に従ってエージェントが入れる。
+
 ## 認証
 
 gh のログインを使う。Issue を変更するので `repo` 権限が要る。足りない時は `gh auth refresh -s repo` を実行する。

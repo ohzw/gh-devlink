@@ -68,6 +68,17 @@ GitHub does not let you remove a keyword link from the Development section. `rem
 
 `state` is `OPEN`, `CLOSED`, or `MERGED`. `repository` of a pull request differs from the issue's when a pull request in another repository closes the issue with a keyword.
 
+## Agent skill
+
+The repository includes an [agent skill](skills/gh-devlink/SKILL.md) that teaches coding agents (Claude Code, Codex, Cursor, and [others](https://github.com/vercel-labs/skills#supported-agents)) when and how to use gh devlink. Install it with [skills](https://github.com/vercel-labs/skills):
+
+```sh
+npx skills add ohzw/gh-devlink        # this project
+npx skills add ohzw/gh-devlink -g     # every project
+```
+
+The skill installs the extension itself when it is missing.
+
 ## Authentication
 
 gh devlink uses gh's login. It needs the `repo` scope to change issues; run `gh auth refresh -s repo` if it is missing.
